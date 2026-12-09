@@ -28,10 +28,11 @@
 <div class="chart-head"><h2>気圧の推移 <small>JST</small></h2><button id="now">現在へ</button></div>
 <div class="chart">
 <canvas id="axis" aria-hidden="true"></canvas>
-<div id="scroll" tabindex="0" role="region" aria-label="気圧グラフ。左右にスクロールできます">
-<canvas id="plot" role="img" aria-label="海面気圧の時系列"></canvas>
+<div id="scroll" tabindex="0" role="region" aria-label="気圧グラフ。左右にスクロールできます。Enterで中央付近の天気と風を表示します">
+<canvas id="plot" role="img" aria-label="海面気圧の時系列と天気・風"></canvas>
 </div>
 </div>
+<p class="caption" id="weather-detail" aria-live="polite"></p>
 <ul class="legend">
 <li><i class="observed"></i>実測値</li><li><i class="estimated"></i>過去の推定値</li><li><i class="forecast"></i>予報値</li><li><i class="rise"></i>急上昇</li><li><i class="fall"></i>急下降</li><li><i class="unknown"></i>判定不可</li><li><i class="present"></i>現在時刻</li>
 </ul>

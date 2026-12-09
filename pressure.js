@@ -31,22 +31,43 @@ export const places = [
 ];
 
 export function parseForecast(body, fetchedAt) {
-  const { time, pressure_msl: values } = body.hourly ?? {};
+  const { time, pressure_msl: values, weather_code, wind_speed_10m, wind_direction_10m } = body.hourly ?? {};
+  const metricWind = body.hourly_units?.wind_speed_10m === 'm/s';
   if (body.hourly_units?.pressure_msl !== 'hPa' || !Array.isArray(time) ||
       !Array.isArray(values) || time.length !== values.length) throw new Error('Invalid forecast');
   const currentHour = Math.floor(fetchedAt / HOUR) * HOUR;
   const rows = new Map(time.map((stamp, index) => [
-    Date.parse(stamp + '+09:00'), Number.isFinite(values[index]) ? values[index] : null
+    Date.parse(stamp + '+09:00'), {
+      value: Number.isFinite(values[index]) ? values[index] : null,
+      weather: weatherStyle(weather_code?.[index]) ? weather_code[index] : null,
+      speed: metricWind && Number.isFinite(wind_speed_10m?.[index]) && wind_speed_10m[index] >= 0
+        ? wind_speed_10m[index] : null,
+      direction: Number.isFinite(wind_direction_10m?.[index])
+        ? wind_direction_10m[index] : null
+    }
   ]).filter(([stamp]) => Number.isFinite(stamp) && stamp >= currentHour - 72 * HOUR));
   const last = Math.max(...rows.keys());
   if (!rows.has(currentHour) || last <= currentHour || last > currentHour + 384 * HOUR ||
-      ![...rows.values()].some(Number.isFinite)) throw new Error('Incomplete forecast');
+      ![...rows.values()].some(row => Number.isFinite(row.value))) throw new Error('Incomplete forecast');
   const points = [];
   for (let stamp = currentHour - 72 * HOUR; stamp <= last; stamp += HOUR) {
-    points.push({ stamp, value: rows.get(stamp) ?? null,
+    points.push({ stamp, value: null, ...rows.get(stamp),
       kind: stamp <= currentHour ? 'estimated' : 'forecast' });
   }
   return { fetchedAt, points };
+}
+
+const weatherStyles = [
+  [[0, 1], '晴れ', '☀', '#a65316'],
+  [[2, 3], 'くもり', '☁', '#5f6c73'],
+  [[45, 48], '霧', '≋', '#5f6c73'],
+  [[51, 53, 55, 56, 57, 61, 63, 65, 66, 67, 80, 81, 82], '雨', '☂', '#24799c'],
+  [[71, 73, 75, 77, 85, 86], '雪', '❄', '#fff'],
+  [[95, 96, 99], '雷雨', 'ϟ', '#705381']
+];
+
+export function weatherStyle(code) {
+  return weatherStyles.find(([codes]) => codes.includes(code));
 }
 
 export function classify(points, hours, threshold) {

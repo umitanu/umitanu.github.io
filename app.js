@@ -1,4 +1,4 @@
-import { HOUR, places, parseForecast, classify } from './pressure.js';
+import { HOUR, places, parseForecast, classify, weatherStyle } from './pressure.js';
 
 const byId = id => document.getElementById(id);
 const place = byId('place');
@@ -29,6 +29,10 @@ if (!places.some(([id]) => id === prefs.place)) prefs.place = 'tokyo';
 let data, bands, request, frame;
 let step = 1;
 const inset = 12;
+const weatherHeight = 48;
+const directions = ['北', '北北東', '北東', '東北東', '東', '東南東', '南東', '南南東',
+  '南', '南南西', '南西', '西南西', '西', '西北西', '北西', '北北西'];
+let hasWeather = false;
 const spacer = document.createElement('div');
 spacer.className = 'plot-space';
 plot.replaceWith(spacer);
@@ -91,6 +95,73 @@ function canvasContext(canvas, width, height) {
   return ctx;
 }
 
+function weatherSpacing() {
+  return [3, 6, 12, 24, 48, 72].find(hours => hours * step >= 32) ?? 72;
+}
+
+function drawWind(ctx, point, x, y) {
+  if (!Number.isFinite(point.speed)) return;
+  const knots = Math.round(point.speed * 1.943844 / 5) * 5;
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.strokeStyle = ctx.fillStyle = '#294451';
+  ctx.lineWidth = 1.15;
+  ctx.beginPath();
+  if (knots === 0) {
+    ctx.arc(0, 0, 9, 0, Math.PI * 2);
+    ctx.stroke();
+  } else if (Number.isFinite(point.direction)) {
+    ctx.rotate(point.direction * Math.PI / 180);
+    const flags = Math.floor(knots / 50);
+    const full = Math.floor(knots % 50 / 10);
+    const half = knots % 10 === 5;
+    const gap = Math.min(3.3, 14 / Math.max(1, flags + full + Number(half)));
+    let end = -21;
+    ctx.moveTo(0, -7);
+    ctx.lineTo(0, end);
+    for (let i = 0; i < full; i++) {
+      const offset = end + (flags + i) * gap;
+      ctx.moveTo(0, offset);
+      ctx.lineTo(7, offset + 3);
+    }
+    if (half) {
+      const offset = end + Math.max(1, flags + full) * gap;
+      ctx.moveTo(0, offset);
+      ctx.lineTo(4, offset + 2);
+    }
+    ctx.stroke();
+    for (let i = 0; i < flags; i++) {
+      ctx.beginPath();
+      ctx.moveTo(0, end);
+      ctx.lineTo(8, end + gap);
+      ctx.lineTo(0, end + gap);
+      ctx.fill();
+      end += gap;
+    }
+  }
+  ctx.restore();
+}
+
+function drawWeather(ctx, point, x) {
+  const style = weatherStyle(point.weather);
+  ctx.save();
+  ctx.translate(x, weatherHeight / 2);
+  ctx.scale(.72, .72);
+  drawWind(ctx, point, 0, 0);
+  ctx.font = '19px "Segoe UI Symbol", system-ui, sans-serif';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  const symbol = style ? style[2] + '\uFE0E' : '–';
+  ctx.fillStyle = style?.[3] ?? '#788990';
+  if (style?.[1] === '雪') {
+    ctx.strokeStyle = '#42576a';
+    ctx.lineWidth = 2;
+    ctx.strokeText(symbol, 0, 0);
+  }
+  ctx.fillText(symbol, 0, 0);
+  ctx.restore();
+}
+
 function draw() {
   const width = scroll.clientWidth;
   const height = scroll.clientHeight;
@@ -108,7 +179,7 @@ function draw() {
   const tick = Math.max(2, Math.ceil((highest - lowest) / 25) * 5);
   const min = Math.floor((lowest - 1) / tick) * tick;
   const max = Math.ceil((highest + 1) / tick) * tick;
-  const top = 16;
+  const top = hasWeather ? weatherHeight + 8 : 16;
   const bottom = height - 32;
   const x = index => inset + index * step - scroll.scrollLeft;
   const y = value => bottom - (value - min) / (max - min) * (bottom - top);
@@ -145,7 +216,7 @@ function draw() {
   }
 
   ctx.fillStyle = labels.fillStyle = '#4e666e';
-  labels.fillText('hPa', 10, 10);
+  labels.fillText('hPa', 10, top - 6);
   labels.textAlign = 'right';
   for (let value = min; value <= max; value += tick) {
     ctx.fillStyle = '#dce5e6';
@@ -155,9 +226,13 @@ function draw() {
   ctx.fillStyle = '#4e666e';
   ctx.textAlign = 'center';
   const spacing = [3, 6, 12, 24, 48, 72, 96, 168].find(hours => hours * step >= 92) ?? 168;
+  const symbolSpacing = weatherSpacing();
   for (let index = first; index <= last; index++) {
     const point = data.points[index];
     const jstHour = point.stamp / HOUR + 9;
+    if (hasWeather && jstHour % symbolSpacing === 0 && x(index) >= 16 && x(index) <= width - 16) {
+      drawWeather(ctx, point, x(index));
+    }
     if (jstHour % spacing === 0 && x(index) >= 35 && x(index) <= width - 35) {
       ctx.fillText(dates.format(point.stamp), x(index), bottom + 20);
     }
@@ -198,6 +273,10 @@ function draw() {
 
 function updateChart(center = Date.now()) {
   bands = classify(data?.points ?? [], prefs.hours, prefs.threshold);
+  hasWeather = data?.points.some(point => weatherStyle(point.weather) || Number.isFinite(point.speed)) ?? false;
+  byId('weather-detail').textContent = hasWeather
+    ? '天気・風をタップすると詳細表示。矢羽根の軸は風が吹いてくる方向を示します。'
+    : data ? 'この取得データには天気・風の情報がありません。' : '';
   summarize();
   layout(center);
 }
@@ -215,8 +294,8 @@ async function refresh() {
   const timeout = setTimeout(() => controller.abort(), 10000);
   try {
     const params = new URLSearchParams({
-      latitude, longitude, hourly: 'pressure_msl', past_days: 3,
-      forecast_days: 16, timezone: 'Asia/Tokyo'
+      latitude, longitude, hourly: 'pressure_msl,weather_code,wind_speed_10m,wind_direction_10m',
+      wind_speed_unit: 'ms', past_days: 3, forecast_days: 16, timezone: 'Asia/Tokyo'
     });
     const response = await fetch('https://api.open-meteo.com/v1/forecast?' + params, {
       signal: controller.signal, cache: 'no-store'
@@ -240,6 +319,27 @@ async function refresh() {
 function centerTime() {
   return data ? data.points[0].stamp + (scroll.scrollLeft + scroll.clientWidth / 2 - inset) / step * HOUR
     : Date.now();
+}
+
+function showWeather(localX) {
+  if (!hasWeather) return;
+  const spacing = weatherSpacing();
+  const left = scroll.scrollLeft;
+  const visible = data.points.filter((point, index) => {
+    const x = inset + index * step - left;
+    return x >= 16 && x <= scroll.clientWidth - 16 && (point.stamp / HOUR + 9) % spacing === 0;
+  });
+  const target = data.points[0].stamp + (left + localX - inset) / step * HOUR;
+  const point = visible.reduce((nearest, item) =>
+    !nearest || Math.abs(item.stamp - target) < Math.abs(nearest.stamp - target) ? item : nearest, null);
+  if (!point) return;
+  const weather = weatherStyle(point.weather)?.[1] ?? '天気データなし';
+  const heading = Number.isFinite(point.direction)
+    ? directions[Math.round(((point.direction % 360) + 360) / 22.5) % 16] + 'の風 ' : '風速 ';
+  const wind = Number.isFinite(point.speed)
+    ? (point.speed === 0 ? '静穏 ' : heading) + point.speed.toFixed(1) + ' m/s' : '風データなし';
+  byId('weather-detail').textContent =
+    [dates.format(point.stamp) + ' JST', weather, wind, kinds[point.kind]].join(' · ');
 }
 
 fillPlaces();
@@ -278,6 +378,12 @@ byId('criteria').addEventListener('submit', event => {
   dialog.close();
 });
 scroll.addEventListener('scroll', scheduleDraw, { passive: true });
+plot.addEventListener('click', event => {
+  if (event.offsetY < weatherHeight) showWeather(event.offsetX);
+});
+scroll.addEventListener('keydown', event => {
+  if (event.key === 'Enter') showWeather(scroll.clientWidth / 2);
+});
 new ResizeObserver(() => layout(centerTime())).observe(scroll);
 setInterval(() => { summarize(); scheduleDraw(); }, 60000);
 if ('serviceWorker' in navigator) {
