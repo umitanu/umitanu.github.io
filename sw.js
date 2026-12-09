@@ -1,5 +1,5 @@
 const prefix = 'pressure:' + self.registration.scope + ':';
-const version = prefix + '0.2.0';
+const version = prefix + '0.2.1';
 const shell = ['./', './index.html', './style.css', './app.js', './pressure.js',
   './manifest.webmanifest', './icon-192.png', './icon-512.png'];
 self.addEventListener('install', event => {

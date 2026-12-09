@@ -117,7 +117,7 @@ function drawWind(ctx, point, x, y) {
     const half = knots % 10 === 5;
     const gap = Math.min(3.3, 14 / Math.max(1, flags + full + Number(half)));
     let end = -21;
-    ctx.moveTo(0, -7);
+    ctx.moveTo(0, -6.5);
     ctx.lineTo(0, end);
     for (let i = 0; i < full; i++) {
       const offset = end + (flags + i) * gap;
@@ -148,17 +148,48 @@ function drawWeather(ctx, point, x) {
   ctx.translate(x, weatherHeight / 2);
   ctx.scale(.72, .72);
   drawWind(ctx, point, 0, 0);
-  ctx.font = '19px "Segoe UI Symbol", system-ui, sans-serif';
-  ctx.textAlign = 'center';
-  ctx.textBaseline = 'middle';
-  const symbol = style ? style[2] + '\uFE0E' : '–';
-  ctx.fillStyle = style?.[3] ?? '#788990';
-  if (style?.[1] === '雪') {
-    ctx.strokeStyle = '#42576a';
-    ctx.lineWidth = 2;
-    ctx.strokeText(symbol, 0, 0);
+  if (!style) {
+    ctx.fillStyle = '#788990';
+    ctx.fillRect(-3, -0.7, 6, 1.4);
+    ctx.restore();
+    return;
   }
-  ctx.fillText(symbol, 0, 0);
+  const [, , shape, ink, fill] = style;
+  ctx.strokeStyle = ink;
+  ctx.fillStyle = fill;
+  ctx.lineWidth = 1.65;
+  ctx.beginPath();
+  ctx.arc(0, 0, 6.5, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.stroke();
+  ctx.beginPath();
+  switch (shape) {
+    case 'vertical':
+      ctx.moveTo(0, -6.5);
+      ctx.lineTo(0, 6.5);
+      break;
+    case 'double':
+    case 'center-dot':
+      ctx.arc(0, 0, 3.1, 0, Math.PI * 2);
+      if (shape === 'center-dot') {
+        ctx.fillStyle = ink;
+        ctx.fill();
+      }
+      break;
+    case 'cross':
+      ctx.moveTo(-4.5, -4.5);
+      ctx.lineTo(4.5, 4.5);
+      ctx.moveTo(4.5, -4.5);
+      ctx.lineTo(-4.5, 4.5);
+      break;
+    case 'bolt':
+      ctx.moveTo(1, -4.5);
+      ctx.lineTo(-2, 0);
+      ctx.lineTo(2, 0);
+      ctx.lineTo(-1, 4.5);
+      break;
+  }
+  ctx.stroke();
   ctx.restore();
 }
 
