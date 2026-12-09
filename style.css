@@ -1,0 +1,46 @@
+* { box-sizing: border-box; }
+:root { color-scheme: light; font: 16px system-ui, sans-serif; color: #153039; background: #eef3f4; }
+body { margin: 0; }
+main { max-width: 1000px; margin: auto; padding: clamp(12px, 3vw, 30px); }
+header, .toolbar, .summary, .chart-head, .dialog-actions { display: flex; align-items: center; gap: 8px; }
+header, .summary, .chart-head { justify-content: space-between; }
+header { margin-bottom: 20px; }
+h1 { font-size: clamp(1.35rem, 4vw, 2rem); margin: 0; }
+h2 { margin: 0; font-size: 1rem; }
+small, .caption, footer, .legend, dialog p { color: #4e666e; font-size: .85rem; }
+.caption, footer p { margin: 4px 0; }
+button, select, input { font: inherit; min-height: 44px; border: 1px solid #bacbce; border-radius: 8px; background: #fff; color: inherit; padding: 6px 12px; }
+button { cursor: pointer; }
+button[aria-pressed="true"], button[type="submit"] { background: #235461; color: #fff; border-color: #235461; }
+:focus-visible { outline: 2px solid #236676; outline-offset: 2px; }
+.toolbar { margin-bottom: 14px; }
+select { min-width: 0; flex: 1; max-width: 280px; }
+.card { background: #fff; border: 1px solid #d4dfe1; border-radius: 16px; padding: clamp(10px, 2.5vw, 24px); }
+.summary { flex-wrap: wrap; gap: 12px; }
+.reading { font-variant-numeric: tabular-nums; }
+.reading strong { font-size: clamp(2.2rem, 7vw, 4rem); line-height: 1.15; }
+.periods { display: flex; gap: 4px; }
+.chart-head { margin: 18px 0 6px; }
+.chart { display: flex; height: clamp(235px, 40vh, 350px); }
+#axis { width: 46px; height: 100%; flex: none; }
+#scroll { flex: 1; min-width: 0; overflow-x: auto; overflow-y: hidden; overscroll-behavior-x: contain; }
+.plot-space { overflow: clip; }
+#plot { display: block; position: sticky; left: 0; }
+.legend { display: flex; flex-wrap: wrap; gap: 8px 15px; margin: 12px 0 0; padding: 0; list-style: none; }
+.legend li { display: flex; align-items: center; gap: 5px; }
+.legend i { display: inline-block; width: 18px; }
+.observed, .estimated, .forecast, .present { border-top: 2px solid #235461; }
+.estimated { border-top-style: dotted; }
+.forecast { border-top-style: dashed; }
+.legend .present { width: 8px; height: 12px; border-top: none; border-left: 2px solid #115b61; }
+.rise, .fall, .unknown { height: 9px; }
+.rise { background: #d5e4f0; }.fall { background: #efd9d9; }
+.unknown { background: repeating-linear-gradient(135deg, #e1e5e5 0 2px, transparent 2px 5px); }
+footer { margin: 12px 2px; }
+footer a { color: #235461; }
+dialog { color: inherit; width: min(360px, calc(100% - 28px)); border: 1px solid #bacbce; border-radius: 12px; padding: 20px; }
+dialog::backdrop { background: #15303966; }
+dialog label { display: block; margin-top: 12px; }
+dialog input { width: 100%; margin-top: 4px; }
+.dialog-actions { justify-content: flex-end; }
+
